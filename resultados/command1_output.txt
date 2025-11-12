@@ -1,1 +1,1 @@
-KOJ;Kagoshima Airport;Kagoshima;JP;large_airport
+CUV;Casigua El Cubo Airport;Casigua El Cubo;VE;small_airport

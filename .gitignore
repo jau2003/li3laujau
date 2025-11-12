@@ -1,0 +1,7 @@
+# Ignorar pastas de dados e outputs
+dataset-fase-1/
+outputs_fase1/
+
+# Ignorar também a pasta de compilação
+build/
+resultados/ 
