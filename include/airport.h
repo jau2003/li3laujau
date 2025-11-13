@@ -1,11 +1,12 @@
 #ifndef AIRPORT_H
 #define AIRPORT_H
 
-// Opaque pointer type
+#include <stdbool.h>
+
 typedef struct airport* AIRPORT;
 typedef struct airport_hash* AIRPORT_HASH;
 
-// Getters para aceder aos campos
+// Getters
 const char* get_airport_code(AIRPORT a);
 const char* get_airport_name(AIRPORT a);
 const char* get_airport_city(AIRPORT a);
@@ -23,7 +24,6 @@ void free_airport_hash(struct airport_hash* airport_hash);
 
 void insert_airport(struct airport_hash* airport_hash, AIRPORT airport);
 AIRPORT_HASH load_airports(const char* directory);
-
 AIRPORT find_airport_by_code(const char* code, struct airport_hash* airports);
 
 #endif

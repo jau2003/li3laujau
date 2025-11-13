@@ -1,33 +1,28 @@
 #ifndef AIRCRAFT_H
 #define AIRCRAFT_H
 
-#include <glib.h>
 #include <stdbool.h>
+#include <stdio.h>
 
-// Tipos opacos
-typedef struct aircraft* AIRCRAFT;
-typedef struct aircraft_hash* AIRCRAFT_HASH;
+typedef struct aircraft *AIRCRAFT;
+typedef struct aircraft_hash *AIRCRAFT_HASH;
 
-// ===========================
-// Funções principais
-// ===========================
-
-// Inicialização e libertação
-AIRCRAFT_HASH load_aircrafts(const char* directory);
-void free_aircraft_hash(AIRCRAFT_HASH aircrafts);
-
-// Acesso e pesquisa
-AIRCRAFT find_aircraft_by_code(const char* code, AIRCRAFT_HASH aircrafts);
-
-// Iteração segura (callback GHFunc do GLib)
-void foreach_aircraft(AIRCRAFT_HASH aircrafts, GHFunc func, gpointer user_data);
-
-// ===========================
 // Getters
-// ===========================
-const char* get_aircraft_code(AIRCRAFT a);
-const char* get_aircraft_model(AIRCRAFT a);
-const char* get_aircraft_manufacturer(AIRCRAFT a);
+const char *get_aircraft_identifier(AIRCRAFT a);
+const char *get_aircraft_manufacturer(AIRCRAFT a);
+const char *get_aircraft_model(AIRCRAFT a);
 int get_aircraft_year(AIRCRAFT a);
+int get_aircraft_capacity(AIRCRAFT a);
+int get_aircraft_range(AIRCRAFT a);
+
+// Funções principais
+AIRCRAFT init_aircraft(char *line_m, FILE *error_file);
+struct aircraft_hash *init_aircraft_hash();
+void free_aircraft(AIRCRAFT a);
+void free_aircraft_hash(struct aircraft_hash *aircraft_hash);
+
+void insert_aircraft(struct aircraft_hash *aircraft_hash, AIRCRAFT aircraft);
+AIRCRAFT_HASH load_aircrafts(const char *directory);
+AIRCRAFT find_aircraft_by_identifier(const char *identifier, struct aircraft_hash *aircrafts);
 
 #endif

@@ -6,9 +6,6 @@
 #include "main.h"
 #include "main_parser.h"
 
-//Função main; Recebe  2 args: O caminho para a pasta onde estão os ficheiros csv de entrada 
-//e o caminho para um ficheiro de texto que contém uma lista de comandos (queries) a serem executados
-
 int main(int argc, char* argv[])
 {
     if (argc < 3) {

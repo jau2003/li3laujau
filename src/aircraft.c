@@ -4,175 +4,295 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <glib.h>
+#include <stdbool.h>
 
-// ===========================
-// Estruturas
-// ===========================
-
-struct aircraft {
-    char* code;
-    char* model;
-    char* manufacturer;
+struct aircraft
+{
+    char *identifier;
+    char *manufacturer;
+    char *model;
     int year;
+    int capacity;
+    int range;
 };
 
-struct aircraft_hash {
-    GHashTable* hash;
+struct aircraft_hash
+{
+    GHashTable *hash;
 };
 
-// ===========================
 // Getters
-// ===========================
-
-const char* get_aircraft_code(AIRCRAFT a) { return a ? a->code : NULL; }
-const char* get_aircraft_model(AIRCRAFT a) { return a ? a->model : NULL; }
-const char* get_aircraft_manufacturer(AIRCRAFT a) { return a ? a->manufacturer : NULL; }
-int get_aircraft_year(AIRCRAFT a) { return a ? a->year : 0; }
-
-// ===========================
-// Funções internas
-// ===========================
-
-static void free_aircraft(AIRCRAFT a) {
-    if (!a) return;
-    free(a->code);
-    free(a->model);
-    free(a->manufacturer);
-    free(a);
+const char *get_aircraft_identifier(AIRCRAFT a)
+{
+    return a ? a->identifier : NULL;
 }
 
-// ===========================
-// Inicialização de um aircraft
-// ===========================
+const char *get_aircraft_manufacturer(AIRCRAFT a)
+{
+    return a ? a->manufacturer : NULL;
+}
 
-static AIRCRAFT init_aircraft(char* line_m) {
-    if (!line_m) return NULL;
-    char* line = strdup(line_m);
-    if (!line) return NULL;
+const char *get_aircraft_model(AIRCRAFT a)
+{
+    return a ? a->model : NULL;
+}
 
-    char* fields[4];
-    int n = parse_csv_line(line, fields, 4);
-    if (n != 4) {
+int get_aircraft_year(AIRCRAFT a)
+{
+    return a ? a->year : 0;
+}
+
+int get_aircraft_capacity(AIRCRAFT a)
+{
+    return a ? a->capacity : 0;
+}
+
+int get_aircraft_range(AIRCRAFT a)
+{
+    return a ? a->range : 0;
+}
+
+// Inicialização com validações
+AIRCRAFT init_aircraft(char *line_m, FILE *error_file)
+{
+    if (!line_m)
+        return NULL;
+
+    char *line = strdup(line_m);
+    if (!line)
+        return NULL;
+
+    char *fields[6];
+    int field_count = parse_csv_line(line, fields, 6);
+
+    if (field_count != 6)
+    {
+        if (error_file)
+        {
+            fprintf(error_file, "%s", line_m);
+        }
         free(line);
         return NULL;
     }
 
-    // Validação
-    if (!verificaCodigoAeronave(fields[0]) ||
-        is_empty_field(fields[1]) ||
-        is_empty_field(fields[2]) ||
-        !is_numeric(fields[3]) ||
-        !verificaAnoAeronave(atoi(fields[3]))) {
+    // Validações sintáticas
+    if (!verificaIdentificadorAeronave(fields[0]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
         free(line);
         return NULL;
     }
 
-    AIRCRAFT a = malloc(sizeof(struct aircraft));
-    if (!a) {
+    if (is_empty_field(fields[1]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
         free(line);
         return NULL;
     }
 
-    a->code = strdup(fields[0]);
-    a->model = strdup(fields[1]);
-    a->manufacturer = strdup(fields[2]);
+    if (is_empty_field(fields[2]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
+        free(line);
+        return NULL;
+    }
+
+    if (!verificaAno(fields[3]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
+        free(line);
+        return NULL;
+    }
+
+    if (!verificaCapacidade(fields[4]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
+        free(line);
+        return NULL;
+    }
+
+    if (!verificaRange(fields[5]))
+    {
+        if (error_file)
+            fprintf(error_file, "%s", line_m);
+        free(line);
+        return NULL;
+    }
+
+    // Alocar
+    struct aircraft *a = malloc(sizeof(struct aircraft));
+    if (!a)
+    {
+        free(line);
+        return NULL;
+    }
+
+    a->identifier = NULL;
+    a->manufacturer = NULL;
+    a->model = NULL;
+    a->year = 0;
+    a->capacity = 0;
+    a->range = 0;
+
+    a->identifier = strdup(fields[0]);
+    if (!a->identifier)
+    {
+        free(line);
+        free_aircraft(a);
+        return NULL;
+    }
+
+    a->manufacturer = strdup(fields[1]);
+    if (!a->manufacturer)
+    {
+        free(line);
+        free_aircraft(a);
+        return NULL;
+    }
+
+    a->model = strdup(fields[2]);
+    if (!a->model)
+    {
+        free(line);
+        free_aircraft(a);
+        return NULL;
+    }
+
     a->year = atoi(fields[3]);
+    a->capacity = atoi(fields[4]);
+    a->range = atoi(fields[5]);
 
     free(line);
     return a;
 }
 
-// ===========================
-// Hash management
-// ===========================
+struct aircraft_hash *init_aircraft_hash()
+{
+    struct aircraft_hash *aircraft_hash = malloc(sizeof(struct aircraft_hash));
+    if (!aircraft_hash)
+        return NULL;
 
-static AIRCRAFT_HASH init_aircraft_hash() {
-    AIRCRAFT_HASH ah = malloc(sizeof(struct aircraft_hash));
-    if (!ah) return NULL;
+    GHashTable *hash = g_hash_table_new_full(
+        g_str_hash,
+        g_str_equal,
+        NULL,
+        (GDestroyNotify)free_aircraft);
 
-    ah->hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, (GDestroyNotify)free_aircraft);
-    return ah;
+    aircraft_hash->hash = hash;
+    return aircraft_hash;
 }
 
-void free_aircraft_hash(AIRCRAFT_HASH aircrafts) {
-    if (!aircrafts) return;
-    g_hash_table_destroy(aircrafts->hash);
-    free(aircrafts);
+void free_aircraft(AIRCRAFT a)
+{
+    if (!a)
+        return;
+    free(a->identifier);
+    free(a->manufacturer);
+    free(a->model);
+    free(a);
 }
 
-// ===========================
-// Inserção e pesquisa
-// ===========================
+void free_aircraft_hash(struct aircraft_hash *aircraft_hash)
+{
+    if (!aircraft_hash)
+        return;
+    g_hash_table_destroy(aircraft_hash->hash);
+    free(aircraft_hash);
+}
 
-static void insert_aircraft(AIRCRAFT_HASH ah, AIRCRAFT a) {
-    if (!ah || !a) return;
+void insert_aircraft(struct aircraft_hash *aircraft_hash, AIRCRAFT aircraft)
+{
+    if (!aircraft_hash || !aircraft)
+        return;
 
-    const char* code = get_aircraft_code(a);
-    if (!code) {
-        free_aircraft(a);
+    const char *identifier = get_aircraft_identifier(aircraft);
+    if (!identifier)
+    {
+        free_aircraft(aircraft);
         return;
     }
 
-    AIRCRAFT existing = g_hash_table_lookup(ah->hash, code);
-    if (existing) {
-        free_aircraft(a);
+    AIRCRAFT existing = g_hash_table_lookup(aircraft_hash->hash, identifier);
+    if (existing)
+    {
+        free_aircraft(aircraft);
         return;
     }
 
-    g_hash_table_insert(ah->hash, (gpointer)code, a);
+    g_hash_table_insert(aircraft_hash->hash, (gpointer)identifier, aircraft);
 }
 
-AIRCRAFT find_aircraft_by_code(const char* code, AIRCRAFT_HASH aircrafts) {
-    if (!code || !aircrafts) return NULL;
-    return (AIRCRAFT)g_hash_table_lookup(aircrafts->hash, code);
-}
+AIRCRAFT_HASH load_aircrafts(const char *directory)
+{
 
-// ===========================
-// Iteração segura
-// ===========================
+    AIRCRAFT_HASH aircraft_hash = init_aircraft_hash();
+    if (!aircraft_hash)
+        return NULL;
 
-void foreach_aircraft(AIRCRAFT_HASH aircrafts, GHFunc func, gpointer user_data) {
-    if (!aircrafts || !aircrafts->hash) return;
-    g_hash_table_foreach(aircrafts->hash, func, user_data);
-}
+    char *filepath = g_build_path("/", directory, "aircrafts.csv", NULL);
+    char *error_filepath = g_build_path("/", "resultados", "aircrafts_errors.csv", NULL);
 
-// ===========================
-// Carregamento de CSV
-// ===========================
-
-AIRCRAFT_HASH load_aircrafts(const char* directory) {
-    AIRCRAFT_HASH ah = init_aircraft_hash();
-    if (!ah) return NULL;
-
-    char* filepath = g_build_path("/", directory, "aircrafts.csv", NULL);
-    FILE* file = fopen(filepath, "r");
-    if (!file) {
+    FILE *file = fopen(filepath, "r");
+    if (!file)
+    {
         fprintf(stderr, "Erro ao abrir aircrafts.csv: %s\n", filepath);
         free(filepath);
-        free_aircraft_hash(ah);
+        free(error_filepath);
+        free_aircraft_hash(aircraft_hash);
         return NULL;
     }
 
-    char* line = NULL;
+    FILE *error_file = fopen(error_filepath, "w");
+
+    char *line = NULL;
     size_t len = 0;
+    ssize_t read = getline(&line, &len, file);
 
-    // Ignorar cabeçalho
-    getline(&line, &len, file);
+    // Escreve o header no ficheiro de erros
+    if (error_file && read != -1)
+    {
+        fprintf(error_file, "%s", line);
+    }
 
-    int loaded = 0, invalid = 0;
-    ssize_t read;
-    while ((read = getline(&line, &len, file)) != -1) {
-        AIRCRAFT a = init_aircraft(line);
-        if (a) {
-            insert_aircraft(ah, a);
-            loaded++;
-        } else invalid++;
+    int loaded_count = 0;
+    int error_count = 0;
+
+    while ((read = getline(&line, &len, file)) != -1)
+    {
+        AIRCRAFT a = init_aircraft(line, error_file);
+        if (a)
+        {
+            insert_aircraft(aircraft_hash, a);
+            loaded_count++;
+        }
+        else
+        {
+            error_count++;
+        }
     }
 
     fclose(file);
+    if (error_file)
+        fclose(error_file);
     free(filepath);
+    free(error_filepath);
     free(line);
 
-    printf("Aeronaves carregadas: %d válidas, %d inválidas\n", loaded, invalid);
-    return ah;
+    printf("Aeronaves carregadas: %d válidas, %d inválidas\n",
+           loaded_count, error_count);
+
+    return aircraft_hash;
+}
+
+AIRCRAFT find_aircraft_by_identifier(const char *identifier, AIRCRAFT_HASH aircrafts)
+{
+    if (!identifier || !aircrafts)
+        return NULL;
+    return (AIRCRAFT)g_hash_table_lookup(aircrafts->hash, identifier);
 }
